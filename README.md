@@ -77,7 +77,7 @@ ngrok http 8501            # lấy URL công khai, dán vào NGROK_URL
 2. **Hai kênh điều khiển không đồng bộ**: khi bật/tắt LED trên web, code chỉ `digitalWrite` mà **không cập nhật đặc tính HomeKit** (`power->setVal()`). App Home tiếp tục hiển thị trạng thái cũ cho đến khi người dùng tự bấm lại.
 3. **Wi-Fi ghi cứng** và vòng `while` chờ Wi-Fi không có timeout. Nếu sai mật khẩu, ESP32 treo ở `setup()` mãi mãi. HomeSpan vốn có cơ chế nhập Wi-Fi riêng (lệnh `W` trên Serial / AP setup) nhưng chưa được dùng.
 4. **Trang web không có xác thực**: ai trong mạng LAN cũng bật/tắt được. Thao tác bằng GET với URL dễ đoán.
-5. **OTA bật mà không đặt mật khẩu riêng** (`enableOTA()` dùng mật khẩu mặc định), nên người khác trong mạng có thể nạp firmware lạ.
+5. **OTA bật mà không đặt mật khẩu riêng** (`enableOTA()` dùng mật khẩu mặc định), nên người khác trong mạng có thể nạp firmware lạ. Ngoài ra, bảng phân vùng *Huge APP (3MB **No OTA**)* dùng trong báo cáo **không có phân vùng OTA**, nên `enableOTA()` thực tế không dùng được. Muốn OTA cần chọn *Minimal SPIFFS (1.9MB APP with OTA)*.
 6. Chỉ bật/tắt, chưa có **chỉnh độ sáng** (PWM + `Characteristic::Brightness`). Không lưu trạng thái khi mất điện.
 7. Mỗi lần tải trang lại ghép chuỗi `String` dài, gây phân mảnh heap nếu chạy lâu. Trang không tự cập nhật trạng thái (phải tải lại).
 8. **(Bài 2)** Trang Streamlit **không hiển thị trạng thái LED** (chỉ báo đã gửi lệnh). Địa chỉ IP và URL ngrok **ghi cứng**; URL ngrok miễn phí đổi sau mỗi lần chạy nên phải sửa code và tạo lại QR. Quan trọng hơn: **ai có link ngrok đều điều khiển được LED** vì không có đăng nhập.
