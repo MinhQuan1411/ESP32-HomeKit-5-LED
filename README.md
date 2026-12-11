@@ -3,6 +3,7 @@
 Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điều khiển song song** cho 5 LED:
 1. **Apple HomeKit** qua thư viện **HomeSpan**: 5 LED xuất hiện thành 5 bóng đèn trong app **Home** trên iPhone/iPad/Mac. Có thể bật/tắt bằng **Siri**, tự động hoá (automation) và cảnh (scene).
 2. **Trang Web** (`WebServer`, cổng 80): mở bằng trình duyệt bất kỳ, có nút BẬT/TẮT cho từng LED và hiển thị trạng thái hiện tại.
+3. **(Bài 2) Ứng dụng Streamlit + mã QR** (`streamlit_controller/`): điều khiển 5 LED từ thiết bị **cùng mạng (LAN)** hoặc **khác mạng (Internet qua ngrok)**.
 
 ---
 
@@ -35,6 +36,28 @@ Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điề
   - `handleRoot()` tạo trang HTML responsive, đọc trạng thái từng chân bằng `digitalRead`, tô màu ON (xanh) / OFF (đỏ).
   - `/onN` và `/offN` bật/tắt LED thứ N rồi **chuyển hướng 303** về `/`, nên khi tải lại trang không gửi lệnh lặp lại.
 
+### Bài 2 – Điều khiển cùng mạng / khác mạng bằng Streamlit (`streamlit_controller/esp32_led_controller.py`)
+
+```
+ Điện thoại (khác mạng) ── quét QR ──► https://<subdomain>.ngrok-free.app ──┐
+ Điện thoại (cùng Wi-Fi) ─ quét QR ──► http://<IP-máy-tính>:8501 ───────────┤
+                                                                             ▼
+                                       Máy tính chạy Streamlit (cùng LAN với ESP32)
+                                         nút BẬT i / TẮT i ─► requests.get("http://<ESP32_IP>/on{i}" | "/off{i}", timeout=2)
+                                                                             ▼
+                                       ESP32 WebServer :80 ─► digitalWrite ─► 303 về "/" ─► Streamlit báo ✅ / ❌
+```
+- Trang tạo **2 mã QR** bằng thư viện `qrcode`: một cho địa chỉ LAN, một cho đường hầm **ngrok** (`ngrok http 8501`).
+- Máy tính chạy Streamlit đóng vai trò **cầu nối (relay)**. ESP32 không cần mở cổng ra Internet, chỉ cần cùng mạng LAN với máy tính.
+- Mỗi LED có cặp nút BẬT/TẮT. Kết quả gửi lệnh (thành công / mã lỗi HTTP / không kết nối được) hiển thị ngay trên trang.
+
+```bash
+pip install -r streamlit_controller/requirements.txt
+# sửa ESP32_IP, LOCAL_URL, NGROK_URL ở đầu file
+streamlit run streamlit_controller/esp32_led_controller.py --server.address 0.0.0.0
+ngrok http 8501            # lấy URL công khai, dán vào NGROK_URL
+```
+
 ## 2. Cài đặt và chạy
 1. Arduino IDE + ESP32 core, cài thư viện **HomeSpan** (Library Manager).
 2. Mở `ESP32_HomeKit_5LED/ESP32_HomeKit_5LED.ino`, điền `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`, **đổi mã ghép nối** `setPairingCode("…")` thành 8 chữ số của riêng bạn, rồi nạp code.
@@ -57,7 +80,8 @@ Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điề
 5. **OTA bật mà không đặt mật khẩu riêng** (`enableOTA()` dùng mật khẩu mặc định), nên người khác trong mạng có thể nạp firmware lạ.
 6. Chỉ bật/tắt, chưa có **chỉnh độ sáng** (PWM + `Characteristic::Brightness`). Không lưu trạng thái khi mất điện.
 7. Mỗi lần tải trang lại ghép chuỗi `String` dài, gây phân mảnh heap nếu chạy lâu. Trang không tự cập nhật trạng thái (phải tải lại).
-8. GPIO16/17 không dùng được trên module có PSRAM (WROVER). GPIO2 và GPIO5 là chân strapping, cần cẩn thận khi gắn tải lúc khởi động.
+8. **(Bài 2)** Trang Streamlit **không hiển thị trạng thái LED** (chỉ báo đã gửi lệnh). Địa chỉ IP và URL ngrok **ghi cứng**; URL ngrok miễn phí đổi sau mỗi lần chạy nên phải sửa code và tạo lại QR. Quan trọng hơn: **ai có link ngrok đều điều khiển được LED** vì không có đăng nhập.
+9. GPIO16/17 không dùng được trên module có PSRAM (WROVER). GPIO2 và GPIO5 là chân strapping, cần cẩn thận khi gắn tải lúc khởi động.
 
 ## 5. Hướng khắc phục & tối ưu
 - Chuyển đèn trạng thái sang chân khác hoặc bỏ `setStatusPin`, hoặc dời LED 1 sang GPIO khác (ví dụ 18, 19, 21, 22, 23).
@@ -65,7 +89,10 @@ Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điề
 - Dùng cấu hình Wi-Fi của HomeSpan (`homeSpan.setApSSID`, lệnh `W`) hoặc WiFiManager. Thêm timeout và tự khởi động lại.
 - Thêm **Basic Auth** cho web, đổi sang POST, đặt mật khẩu OTA (`enableOTA("mật-khẩu")`).
 - Hỗ trợ **dimmer**: `ledcWrite` + `Characteristic::Brightness`. Lưu trạng thái vào NVS (`homeSpan` hỗ trợ lưu sẵn bằng tham số `true` trong `Characteristic::On(0, true)`).
+- **(Bài 2)** Thêm endpoint `/status` (JSON) trên ESP32 để Streamlit hiển thị trạng thái thật. Đọc IP/URL từ `st.secrets` hoặc ô nhập. Bật xác thực (`ngrok http 8501 --basic-auth user:pass` hoặc đăng nhập Streamlit). Về lâu dài nên dùng **MQTT broker** (HiveMQ, Mosquitto + TLS) thay cho đường hầm HTTP.
 - Trang web dùng **AJAX/WebSocket** để cập nhật trạng thái thời gian thực, gửi HTML bằng `PROGMEM` hoặc từ LittleFS.
 
 ---
-*Bài thực hành IoT · ESP32, HomeSpan (Apple HomeKit), WebServer.*
+> Báo cáo thực hành (Word) gồm 2 bài: Bài 1 (HomeKit: cài HomeSpan, chọn Partition Scheme *Huge APP 3MB No OTA*, ghép nối trên app Home) và Bài 2 (điều khiển cùng mạng / khác mạng). Báo cáo không đưa lên repo vì chứa thông tin của các thành viên nhóm.
+
+*Bài thực hành IoT · ESP32, HomeSpan (Apple HomeKit), WebServer, Streamlit, ngrok.*
