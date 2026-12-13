@@ -9,25 +9,47 @@ Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điề
 
 ## 👥 Sinh viên thực hiện
 
-| STT | Họ và tên |
-|:-:|---|
-| 1 | Lại Đỗ Minh Quân |
-| 2 | Nguyễn Vũ Thanh |
-| 3 | Hồ Ấn Triệu |
-| 4 | Nguyễn Thị Thủy Tiên |
+| STT | Họ và tên | GitHub |
+|:-:|---|---|
+| 1 | Lại Đỗ Minh Quân | [@MinhQuan1411](https://github.com/MinhQuan1411) |
+| 2 | Nguyễn Vũ Thanh | [@JustStarbon112](https://github.com/JustStarbon112) |
+| 3 | Hồ Ấn Triệu | [@HoAnTrieu](https://github.com/HoAnTrieu) |
+| 4 | Nguyễn Thị Thủy Tiên | [@ohgum998-max](https://github.com/ohgum998-max) |
 
 ## 1. Kiến trúc
 
+```mermaid
+flowchart LR
+    subgraph CLI["📱 Thiết bị điều khiển"]
+        IP["📱 iPhone<br/>app Home · Siri"]
+        BR["🌐 Trình duyệt"]
+    end
+    subgraph ESP["🎛️ ESP32"]
+        HS["HomeSpan HAP · cổng 5556<br/>Accessory 'ESP32 5LED' (Lighting)"]
+        LB["5 × Service::LightBulb<br/>LEDLight.update()"]
+        WS["WebServer :80<br/>/ · /on1…/on5 · /off1…/off5"]
+        GP["digitalWrite<br/>GPIO 2 · 4 · 16 · 17 · 5"]
+    end
+    LEDS["💡 LED 1…5<br/>qua điện trở 220–330 Ω"]
+    IP -->|"HAP / mDNS"| HS --> LB --> GP
+    BR -->|"HTTP"| WS --> GP
+    GP --> LEDS
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F7FA,stroke:#00ACC1,stroke-width:2px,color:#006064
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class IP,BR input
+    class HS,WS comm
+    class LB,GP ctrl
+    class LEDS out
+    style CLI fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style ESP fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
 ```
-                     ┌──────────────────────────── ESP32 ─────────────────────────────┐
- iPhone (app Home,   │  HomeSpan (HAP, cổng 5556)                                       │
- Siri) ─── HAP/mDNS ─┼─► Accessory "ESP32 5LED" (Category Lighting)                     │
-                     │     └─ 5 × Service::LightBulb (LEDLight) ─► update() ─► digitalWrite
- Trình duyệt ── HTTP ┼─► WebServer :80   /  /on1…/on5  /off1…/off5 ─────────► digitalWrite
-                     │                                                                    │
-                     │  GPIO 2, 4, 16, 17, 5  ──►  LED 1…5 (qua điện trở 220–330 Ω)       │
-                     └──────────────────────────────────────────────────────────────────┘
-```
+
+<sub>🟦 Đầu vào / cảm biến · 🟩 Vi điều khiển / bộ điều khiển · 🟨 Truyền thông · 🟪 Xử lý / AI · 🩵 Lưu trữ / Cloud · 🟥 Đầu ra / cơ cấu chấp hành</sub>
 
 ### Cách hoạt động
 - **Kết nối Wi-Fi** bằng SSID và mật khẩu trong code, sau đó in IP ra Serial (115200 baud).
@@ -47,14 +69,25 @@ Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điề
 
 ### Bài 2 – Điều khiển cùng mạng / khác mạng bằng Streamlit (`streamlit_controller/esp32_led_controller.py`)
 
-```
- Điện thoại (khác mạng) ── quét QR ──► https://<subdomain>.ngrok-free.app ──┐
- Điện thoại (cùng Wi-Fi) ─ quét QR ──► http://<IP-máy-tính>:8501 ───────────┤
-                                                                             ▼
-                                       Máy tính chạy Streamlit (cùng LAN với ESP32)
-                                         nút BẬT i / TẮT i ─► requests.get("http://<ESP32_IP>/on{i}" | "/off{i}", timeout=2)
-                                                                             ▼
-                                       ESP32 WebServer :80 ─► digitalWrite ─► 303 về "/" ─► Streamlit báo ✅ / ❌
+```mermaid
+flowchart TB
+    P1["📱 Điện thoại khác mạng<br/>quét QR"] -->|"HTTPS"| NG["🌍 ngrok<br/>subdomain.ngrok-free.app"]
+    P2["📱 Điện thoại cùng Wi-Fi<br/>quét QR"] -->|"HTTP :8501"| ST
+    NG --> ST["💻 Streamlit trên máy tính<br/>cùng LAN với ESP32 · nút BẬT i / TẮT i"]
+    ST -->|"requests.get /on{i} hoặc /off{i}<br/>timeout 2 s"| E["🎛️ ESP32 WebServer :80<br/>digitalWrite"]
+    E -->|"303 về '/'"| R["✅ / ❌ Streamlit báo kết quả"]
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F7FA,stroke:#00ACC1,stroke-width:2px,color:#006064
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class P1,P2 input
+    class NG comm
+    class ST proc
+    class E ctrl
+    class R out
 ```
 - Trang tạo **2 mã QR** bằng thư viện `qrcode`: một cho địa chỉ LAN, một cho đường hầm **ngrok** (`ngrok http 8501`).
 - Máy tính chạy Streamlit đóng vai trò **cầu nối (relay)**. ESP32 không cần mở cổng ra Internet, chỉ cần cùng mạng LAN với máy tính.
