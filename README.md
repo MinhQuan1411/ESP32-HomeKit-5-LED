@@ -7,6 +7,15 @@ Bài thực hành **IoT với ESP32**. Một ESP32 cung cấp **hai cách điề
 
 ---
 
+## 👥 Sinh viên thực hiện
+
+| STT | Họ và tên |
+|:-:|---|
+| 1 | Lại Đỗ Minh Quân |
+| 2 | Nguyễn Vũ Thanh |
+| 3 | Hồ Ấn Triệu |
+| 4 | Nguyễn Thị Thủy Tiên |
+
 ## 1. Kiến trúc
 
 ```
@@ -91,6 +100,24 @@ ngrok http 8501            # lấy URL công khai, dán vào NGROK_URL
 - Hỗ trợ **dimmer**: `ledcWrite` + `Characteristic::Brightness`. Lưu trạng thái vào NVS (`homeSpan` hỗ trợ lưu sẵn bằng tham số `true` trong `Characteristic::On(0, true)`).
 - **(Bài 2)** Thêm endpoint `/status` (JSON) trên ESP32 để Streamlit hiển thị trạng thái thật. Đọc IP/URL từ `st.secrets` hoặc ô nhập. Bật xác thực (`ngrok http 8501 --basic-auth user:pass` hoặc đăng nhập Streamlit). Về lâu dài nên dùng **MQTT broker** (HiveMQ, Mosquitto + TLS) thay cho đường hầm HTTP.
 - Trang web dùng **AJAX/WebSocket** để cập nhật trạng thái thời gian thực, gửi HTML bằng `PROGMEM` hoặc từ LittleFS.
+
+## 🔐 Lỗ hổng còn tồn tại & hướng khắc phục (dành cho người tải về sử dụng)
+
+> Đánh giá tĩnh mã nguồn ngày 13/12/2026. Dự án phục vụ **học tập**, chưa được kiểm thử bảo mật để dùng trong môi trường thật. Nếu tải về sử dụng, hãy đọc bảng dưới và khắc phục các mục 🔴 trước khi triển khai.
+
+| # | Lỗ hổng | Vị trí | Mức | Rủi ro | Cách khắc phục |
+|:-:|---|---|:-:|---|---|
+| 1 | Trang web điều khiển không có đăng nhập | `ESP32_HomeKit_5LED.ino` (`/on1…/on5`, `/off1…/off5` trên cổng 80) | 🔴 Cao | Ai cùng mạng Wi-Fi gọi được URL là bật/tắt đèn; trình duyệt có thể bị lợi dụng để gửi request tới IP của ESP32 | Thêm HTTP Basic Auth (`server.authenticate()`) hoặc token, đổi sang POST; chỉ dùng trong mạng tin cậy |
+| 2 | Mã ghép đôi HomeKit `466-37-726` công khai trong repo | `ESP32_HomeKit_5LED.ino` (`setPairingCode`) | 🔴 Cao | Khi ESP32 chưa ghép đôi, người trong mạng LAN biết mã có thể thêm thiết bị vào nhà Apple Home của họ | Đặt mã 8 số riêng trước khi nạp (không dùng mã trong repo), ghép đôi ngay sau khi nạp |
+| 3 | OTA bật với mật khẩu mặc định của HomeSpan | `homeSpan.enableOTA()` | 🔴 Cao | Người trong mạng LAN có thể nạp firmware khác lên ESP32 qua OTA nếu mật khẩu chưa đổi | Dùng `homeSpan.enableOTA("mat-khau-rieng")` hoặc tắt OTA; lưu ý README: partition *Huge APP* không hỗ trợ OTA |
+| 4 | Streamlit gọi ESP32 qua HTTP thường, IP viết cứng; có thể mở ra Internet bằng ngrok | `streamlit_controller/esp32_led_controller.py` | 🟠 Trung bình | Mở link ngrok công khai = ai có link cũng điều khiển được đèn | Bật xác thực của ngrok (`--basic-auth`) hoặc Streamlit sau proxy có đăng nhập; không chia sẻ link công khai |
+| 5 | Streamlit lắng nghe trên mọi địa chỉ mạng | `streamlit run …` (mặc định) | 🟠 Trung bình | Ai cùng mạng LAN mở được địa chỉ *Network URL* là dùng được giao diện, không cần đăng nhập | Chạy `streamlit run app.py --server.address 127.0.0.1`; nếu cần chia sẻ, đặt sau reverse proxy có đăng nhập |
+
+### ✅ Checklist trước khi chạy
+
+- [ ] Điền Wi-Fi qua chỗ giữ chỗ `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`, **không commit lại** lên GitHub.
+- [ ] Đổi mã ghép đôi HomeKit và mật khẩu OTA trước khi nạp.
+- [ ] Không công khai link ngrok khi chưa bật xác thực.
 
 ---
 > Báo cáo thực hành (Word) gồm 2 bài: Bài 1 (HomeKit: cài HomeSpan, chọn Partition Scheme *Huge APP 3MB No OTA*, ghép nối trên app Home) và Bài 2 (điều khiển cùng mạng / khác mạng). Báo cáo không đưa lên repo vì chứa thông tin của các thành viên nhóm.
